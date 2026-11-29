@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>매진 유력 티켓오픈</title>
+<style>
+  :root{
+    --bg:#f6f5f2; --card:#fff; --ink:#16161a; --sub:#6b6b73; --line:#e6e4df;
+    --hot:#e0245e; --hot-bg:#fde8ef; --warm:#f08a24; --warm-bg:#fff1e2; --cool:#8a8a93; --cool-bg:#efefef;
+    --interpark:#6c3cf0; --melon:#00c73c; --ticketlink:#ff4b4b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  header{position:sticky;top:0;z-index:5;background:rgba(246,245,242,.94);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line)}
+  .wrap{max-width:920px;margin:0 auto;padding:0 16px}
+  .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:18px 0 10px}
+  h1{font-size:20px;margin:0;letter-spacing:-.02em}
+  .updated{font-size:12px;color:var(--sub)}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 0 12px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;
+    cursor:pointer;user-select:none;color:var(--ink)}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+  .range{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
+  .range input{width:110px;accent-color:var(--hot)}
+  .range b{color:var(--ink);min-width:34px;display:inline-block}
+  input.search{flex:1;min-width:140px;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px;background:#fff}
+  main{padding:8px 0 60px}
+  .group{margin-top:22px}
+  .group h2{font-size:14px;margin:0 0 10px;color:var(--sub);font-weight:600;display:flex;gap:8px;align-items:center}
+  .group h2 .cnt{font-weight:500;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:1px 8px}
+  .group.today h2{color:var(--hot)}
+  .card{display:grid;grid-template-columns:56px 1fr;gap:14px;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:14px 16px;margin-bottom:10px}
+  .score{width:56px;height:56px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:var(--cool-bg);color:var(--cool)}
+  .score b{font-size:22px;line-height:1}
+  .score span{font-size:10px;margin-top:3px}
+  .score.hot{background:var(--hot-bg);color:var(--hot)}
+  .score.warm{background:var(--warm-bg);color:var(--warm)}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--sub);margin-bottom:4px}
+  .src{font-weight:700}
+  .src.interpark{color:var(--interpark)} .src.melon{color:var(--melon)} .src.ticketlink{color:var(--ticketlink)}
+  .title{font-size:15px;font-weight:600;line-height:1.4;color:var(--ink);text-decoration:none;word-break:keep-all}
+  .title:hover{text-decoration:underline}
+  .times{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
+  .t{font-size:12.5px;border-radius:8px;padding:4px 8px;background:#f3f2ee;font-variant-numeric:tabular-nums}
+  .t.pre{background:#fff4d6}
+  .t.past{opacity:.45;text-decoration:line-through}
+  .t em{font-style:normal;color:var(--sub);margin-right:4px}
+  .tags{display:flex;flex-wrap:wrap;gap:5px}
+  .tag{font-size:11.5px;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+  .empty{text-align:center;color:var(--sub);padding:60px 0;font-size:14px}
+  @media (max-width:520px){ .card{grid-template-columns:46px 1fr;gap:10px;padding:12px} .score{width:46px;height:46px} .score b{font-size:18px} }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top"><h1>매진 유력 티켓오픈</h1><span class="updated" id="updated">불러오는 중…</span></div>
+    <div class="filters" id="filters">
+      <div class="range">최소 점수 <input type="range" id="min" min="0" max="15" value="6"><b id="minv">6점</b></div>
+      <span class="sep"></span>
+      <span class="chip on" data-src="interpark">인터파크</span>
+      <span class="chip on" data-src="melon">멜론</span>
+      <span class="chip on" data-src="ticketlink">티켓링크</span>
+      <span class="sep"></span>
+      <span class="chip" data-genre="콘서트">콘서트</span>
+      <span class="chip" data-genre="팬미팅">팬미팅</span>
+      <span class="chip" data-genre="뮤지컬">뮤지컬</span>
+      <span class="chip" id="showPast">지난 오픈 보기</span>
+      <input class="search" id="q" placeholder="공연·아티스트 검색">
+    </div>
+  </div>
+</header>
+<main class="wrap" id="list"></main>
+
+<script>
+const SRC = {interpark:"인터파크", melon:"멜론", ticketlink:"티켓링크"};
+const WEEK = "일월화수목금토";
+let ALL = [];
+const st = {min:6, src:new Set(["interpark","melon","ticketlink"]), genre:new Set(), past:false, q:""};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = d => `${d.getMonth()+1}/${d.getDate()}(${WEEK[d.getDay()]}) ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+const dayKey = d => `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+
+function groupLabel(d, now){
+  if(!d) return ["opn-none","오픈 일시 확인 필요"];
+  const a = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const b = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diff = Math.round((b - a) / 864e5);
+  const date = `${d.getMonth()+1}월 ${d.getDate()}일 (${WEEK[d.getDay()]})`;
+  if(diff < 0) return ["past","지난 오픈"];
+  if(diff === 0) return ["today", `오늘 · ${date}`];
+  if(diff === 1) return ["d1", `내일 · ${date}`];
+  return ["d"+diff, `D-${diff} · ${date}`];
+}
+
+function render(){
+  const now = new Date();
+  const rows = ALL.filter(n =>
+    n.score >= st.min && st.src.has(n.source) &&
+    (!st.genre.size || st.genre.has(n.genre)) &&
+    (!st.q || (n.title + " " + (n.venue||"")).toLowerCase().includes(st.q))
+  ).map(n => {
+    const times = (n.times||[]).map(([k,iso]) => ({k, d:new Date(iso)}));
+    const next = times.filter(t => t.d >= now).sort((a,b)=>a.d-b.d)[0];
+    const last = times.sort((a,b)=>b.d-a.d)[0];
+    return {...n, _times:times, _key: next ? next.d : (last ? last.d : null), _past: !next && !!last};
+  }).filter(n => st.past || !n._past);
+
+  rows.sort((a,b) => (a._key? (a._past? 2e13 - a._key : +a._key) : 1e13) - (b._key? (b._past? 2e13 - b._key : +b._key) : 1e13) || b.score - a.score);
+
+  const groups = new Map();
+  for(const n of rows){
+    const [cls,label] = groupLabel(n._past ? new Date(0) : n._key, now);
+    const k = n._key && !n._past ? dayKey(n._key) : cls;
+    if(!groups.has(k)) groups.set(k, {cls,label,items:[]});
+    groups.get(k).items.push(n);
+  }
+
+  const html = [...groups.values()].map(g => `
+    <section class="group ${g.cls}">
+      <h2>${g.label}<span class="cnt">${g.items.length}</span></h2>
+      ${g.items.map(card).join("")}
+    </section>`).join("");
+  $("#list").innerHTML = html || `<div class="empty">조건에 맞는 공연이 없어요.<br>최소 점수를 낮춰 보세요.</div>`;
+}
+
+function card(n){
+  const cls = n.score >= 9 ? "hot" : n.score >= 6 ? "warm" : "";
+  const now = new Date();
+  const times = n._times.slice().sort((a,b)=>a.d-b.d).slice(0,6).map(t =>
+    `<span class="t ${t.k==="선예매"?"pre":""} ${t.d<now?"past":""}"><em>${t.k}</em>${fmt(t.d)}</span>`).join("");
+  const more = n._times.length > 6 ? `<span class="t">외 ${n._times.length-6}회</span>` : "";
+  return `
+  <article class="card">
+    <div class="score ${cls}"><b>${n.score}</b><span>점</span></div>
+    <div>
+      <div class="meta"><span class="src ${n.source}">${SRC[n.source]||n.source}</span>·<span>${esc(n.genre)}</span>${n.venue?`·<span>${esc(n.venue)}</span>`:""}${n.limit?`·<span>1인 ${n.limit}매</span>`:""}</div>
+      <a class="title" href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>
+      <div class="times">${times || '<span class="t">오픈 일시는 공지에서 확인</span>'}${more}</div>
+      <div class="tags">${(n.reasons||[]).map(r=>`<span class="tag">${esc(r)}</span>`).join("")}</div>
+    </div>
+  </article>`;
+}
+
+function bind(){
+  $("#min").addEventListener("input", e => { st.min = +e.target.value; $("#minv").textContent = st.min+"점"; render(); });
+  $("#q").addEventListener("input", e => { st.q = e.target.value.trim().toLowerCase(); render(); });
+  document.querySelectorAll("[data-src]").forEach(c => c.onclick = () => {
+    const s = c.dataset.src; st.src.has(s) ? st.src.delete(s) : st.src.add(s); c.classList.toggle("on"); render(); });
+  document.querySelectorAll("[data-genre]").forEach(c => c.onclick = () => {
+    const g = c.dataset.genre; st.genre.has(g) ? st.genre.delete(g) : st.genre.add(g); c.classList.toggle("on"); render(); });
+  $("#showPast").onclick = e => { st.past = !st.past; e.target.classList.toggle("on"); render(); };
+}
+
+async function load(){
+  try{
+    const r = await fetch("state.json?t=" + Date.now());
+    const s = await r.json();
+    ALL = Object.values(s.all || s.hot || {});
+    if(typeof s.threshold === "number"){ st.min = s.threshold; $("#min").value = s.threshold; $("#minv").textContent = s.threshold+"점"; }
+    $("#updated").textContent = s.updated ? `업데이트 ${fmt(new Date(s.updated))} · 전체 ${ALL.length}건` : `전체 ${ALL.length}건`;
+  }catch(e){
+    $("#updated").textContent = "아직 데이터가 없어요";
+    $("#list").innerHTML = `<div class="empty">봇이 한 번 실행되면(mode: run) 여기에 공연이 나타나요.</div>`;
+    return;
+  }
+  render();
+}
+bind(); load();
+setInterval(load, 10 * 60 * 1000);   // 10분마다 새로고침
+</script>
+</body>
+</html>
