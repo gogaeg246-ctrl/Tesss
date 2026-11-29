@@ -8,7 +8,7 @@
   :root{
     --bg:#f6f5f2; --card:#fff; --ink:#16161a; --sub:#6b6b73; --line:#e6e4df;
     --hot:#e0245e; --hot-bg:#fde8ef; --warm:#f08a24; --warm-bg:#fff1e2; --cool:#8a8a93; --cool-bg:#efefef;
-    --interpark:#6c3cf0; --melon:#00c73c; --ticketlink:#ff4b4b;
+    --interpark:#6c3cf0; --melon:#00c73c; --ticketlink:#ff4b4b; --yes24:#1e5fd6;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
@@ -44,7 +44,9 @@
   .score.warm{background:var(--warm-bg);color:var(--warm)}
   .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--sub);margin-bottom:4px}
   .src{font-weight:700}
-  .src.interpark{color:var(--interpark)} .src.melon{color:var(--melon)} .src.ticketlink{color:var(--ticketlink)}
+  .src.interpark{color:var(--interpark)} .src.melon{color:var(--melon)} .src.ticketlink{color:var(--ticketlink)} .src.yes24{color:var(--yes24)}
+  .pop{display:inline-flex;gap:4px;align-items:center;font-weight:600;color:var(--ink)}
+  .sortbar{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--sub);padding:0 0 12px}
   .title{font-size:15px;font-weight:600;line-height:1.4;color:var(--ink);text-decoration:none;word-break:keep-all}
   .title:hover{text-decoration:underline}
   .times{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 6px}
@@ -68,6 +70,7 @@
       <span class="chip on" data-src="interpark">인터파크</span>
       <span class="chip on" data-src="melon">멜론</span>
       <span class="chip on" data-src="ticketlink">티켓링크</span>
+      <span class="chip on" data-src="yes24">예스24</span>
       <span class="sep"></span>
       <span class="chip" data-genre="콘서트">콘서트</span>
       <span class="chip" data-genre="팬미팅">팬미팅</span>
@@ -75,15 +78,22 @@
       <span class="chip" id="showPast">지난 오픈 보기</span>
       <input class="search" id="q" placeholder="공연·아티스트 검색">
     </div>
+    <div class="sortbar">정렬
+      <span class="chip on" data-sort="open">오픈 임박순</span>
+      <span class="chip" data-sort="views">조회수순</span>
+      <span class="chip" data-sort="score">점수순</span>
+    </div>
   </div>
 </header>
 <main class="wrap" id="list"></main>
 
 <script>
-const SRC = {interpark:"인터파크", melon:"멜론", ticketlink:"티켓링크"};
+const SRC = {interpark:"인터파크", melon:"멜론", ticketlink:"티켓링크", yes24:"예스24"};
 const WEEK = "일월화수목금토";
 let ALL = [];
-const st = {min:6, src:new Set(["interpark","melon","ticketlink"]), genre:new Set(), past:false, q:""};
+const st = {min:6, src:new Set(["interpark","melon","ticketlink","yes24"]), genre:new Set(), past:false, q:"", sort:"open"};
+const pop = n => (n.views||0) + (n.likes||0);
+const num = v => v.toLocaleString("ko-KR");
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -115,6 +125,13 @@ function render(){
     return {...n, _times:times, _key: next ? next.d : (last ? last.d : null), _past: !next && !!last};
   }).filter(n => st.past || !n._past);
 
+  if(st.sort !== "open"){
+    rows.sort((a,b) => st.sort==="views" ? pop(b)-pop(a) || b.score-a.score : b.score-a.score || pop(b)-pop(a));
+    const label = st.sort==="views" ? "조회수·관심 많은 순" : "점수 높은 순";
+    $("#list").innerHTML = rows.length ? `<section class="group"><h2>${label}<span class="cnt">${rows.length}</span></h2>${rows.map(card).join("")}</section>`
+      : `<div class="empty">조건에 맞는 공연이 없어요.<br>최소 점수를 낮춰 보세요.</div>`;
+    return;
+  }
   rows.sort((a,b) => (a._key? (a._past? 2e13 - a._key : +a._key) : 1e13) - (b._key? (b._past? 2e13 - b._key : +b._key) : 1e13) || b.score - a.score);
 
   const groups = new Map();
@@ -143,7 +160,7 @@ function card(n){
   <article class="card">
     <div class="score ${cls}"><b>${n.score}</b><span>점</span></div>
     <div>
-      <div class="meta"><span class="src ${n.source}">${SRC[n.source]||n.source}</span>·<span>${esc(n.genre)}</span>${n.venue?`·<span>${esc(n.venue)}</span>`:""}${n.limit?`·<span>1인 ${n.limit}매</span>`:""}</div>
+      <div class="meta"><span class="src ${n.source}">${SRC[n.source]||n.source}</span>·<span>${esc(n.genre)}</span>${n.venue?`·<span>${esc(n.venue)}</span>`:""}${n.limit?`·<span>1인 ${n.limit}매</span>`:""}${n.views?`·<span class="pop">👀 조회 ${num(n.views)}</span>`:""}${n.likes?`·<span class="pop">❤️ 관심 ${num(n.likes)}</span>`:""}</div>
       <a class="title" href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>
       <div class="times">${times || '<span class="t">오픈 일시는 공지에서 확인</span>'}${more}</div>
       <div class="tags">${(n.reasons||[]).map(r=>`<span class="tag">${esc(r)}</span>`).join("")}</div>
@@ -158,6 +175,8 @@ function bind(){
     const s = c.dataset.src; st.src.has(s) ? st.src.delete(s) : st.src.add(s); c.classList.toggle("on"); render(); });
   document.querySelectorAll("[data-genre]").forEach(c => c.onclick = () => {
     const g = c.dataset.genre; st.genre.has(g) ? st.genre.delete(g) : st.genre.add(g); c.classList.toggle("on"); render(); });
+  document.querySelectorAll("[data-sort]").forEach(c => c.onclick = () => {
+    st.sort = c.dataset.sort; document.querySelectorAll("[data-sort]").forEach(x => x.classList.toggle("on", x===c)); render(); });
   $("#showPast").onclick = e => { st.past = !st.past; e.target.classList.toggle("on"); render(); };
 }
 
