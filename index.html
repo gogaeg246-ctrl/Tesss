@@ -56,6 +56,15 @@
   .t em{font-style:normal;color:var(--sub);margin-right:4px}
   .tags{display:flex;flex-wrap:wrap;gap:5px}
   .tag{font-size:11.5px;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+  .topr{display:flex;align-items:center;gap:10px}
+  .runbtn{border:0;background:var(--hot);color:#fff;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  .runbtn:disabled{opacity:.6;cursor:default}
+  .runbtn.sub{background:#fff;color:var(--sub);border:1px solid var(--line);font-weight:500}
+  .panel{display:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px;font-size:13px;line-height:1.6}
+  .panel.show{display:block}
+  .panel input{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
+  .panel ol{margin:6px 0 6px 18px;padding:0}
+  .status{font-size:12px;color:var(--sub)}
   .empty{text-align:center;color:var(--sub);padding:60px 0;font-size:14px}
   @media (max-width:520px){ .card{grid-template-columns:46px 1fr;gap:10px;padding:12px} .score{width:46px;height:46px} .score b{font-size:18px} }
 </style>
@@ -63,7 +72,23 @@
 <body>
 <header>
   <div class="wrap">
-    <div class="top"><h1>매진 유력 티켓오픈</h1><span class="updated" id="updated">불러오는 중…</span></div>
+    <div class="top"><h1>매진 유력 티켓오픈</h1>
+      <div class="topr"><span class="updated" id="updated">불러오는 중…</span>
+        <button class="runbtn" id="runBtn">지금 업데이트</button></div></div>
+    <div class="status" id="runStatus"></div>
+    <div class="panel" id="tokenPanel">
+      <b>처음 한 번만 설정해 주세요</b> — 이 브라우저에만 저장되고, 사이트 코드나 다른 사람에게는 보이지 않아요.
+      <ol>
+        <li>GitHub 오른쪽 위 프로필 → <b>Settings</b> → 맨 아래 <b>Developer settings</b></li>
+        <li><b>Personal access tokens → Fine-grained tokens → Generate new token</b></li>
+        <li>Repository access: <b>Only select repositories → allrim</b></li>
+        <li>Permissions → Repository permissions → <b>Actions: Read and write</b></li>
+        <li>Generate token → 나온 토큰(github_pat_로 시작)을 아래에 붙여넣기</li>
+      </ol>
+      <input id="tokenInput" type="password" placeholder="github_pat_...">
+      <button class="runbtn" id="tokenSave">저장하고 실행</button>
+      <button class="runbtn sub" id="tokenCancel">취소</button>
+    </div>
     <div class="filters" id="filters">
       <div class="range">최소 점수 <input type="range" id="min" min="0" max="15" value="6"><b id="minv">6점</b></div>
       <span class="sep"></span>
@@ -207,7 +232,68 @@ async function load(){
   }
   render();
 }
-bind(); load();
+// ───── 지금 업데이트 버튼 (GitHub Actions 실행) ─────
+const REPO = "gogaeg246-ctrl/allrim", WORKFLOW = "main.yml", TKEY = "ticketbot_gh_token";
+const getTok = () => { try{ return localStorage.getItem(TKEY) || ""; }catch(e){ return ""; } };
+const setTok = t => { try{ t ? localStorage.setItem(TKEY, t) : localStorage.removeItem(TKEY); }catch(e){} };
+const gh = (path, opt={}) => fetch("https://api.github.com/repos/" + REPO + path, {...opt,
+  headers:{Authorization:"Bearer " + getTok(), Accept:"application/vnd.github+json", ...(opt.headers||{})}});
+const setStatus = t => { $("#runStatus").textContent = t; };
+
+async function runBot(){
+  if(!getTok()){ $("#tokenPanel").classList.add("show"); return; }
+  const btn = $("#runBtn"); btn.disabled = true; btn.textContent = "실행 요청 중…";
+  try{
+    const since = new Date(Date.now() - 60000).toISOString();
+    const r = await gh(`/actions/workflows/${WORKFLOW}/dispatches`, {method:"POST",
+      headers:{"Content-Type":"application/json"}, body: JSON.stringify({ref:"main", inputs:{mode:"run"}})});
+    if(r.status === 401 || r.status === 403 || r.status === 404){
+      setTok(""); btn.disabled = false; btn.textContent = "지금 업데이트";
+      setStatus("토큰이 맞지 않거나 권한이 없어요(" + r.status + "). 다시 설정해 주세요.");
+      $("#tokenPanel").classList.add("show"); return;
+    }
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    btn.textContent = "실행 중…"; setStatus("봇이 예매처 4곳을 확인하고 있어요. 보통 3~6분 걸려요.");
+    watchRun(since);
+  }catch(e){
+    btn.disabled = false; btn.textContent = "지금 업데이트"; setStatus("실행 요청 실패: " + e.message);
+  }
+}
+
+async function watchRun(since, tries=0){
+  const btn = $("#runBtn");
+  if(tries > 60){ btn.disabled = false; btn.textContent = "지금 업데이트"; setStatus("오래 걸리고 있어요. GitHub Actions 화면에서 확인해 주세요."); return; }
+  try{
+    const r = await gh(`/actions/workflows/${WORKFLOW}/runs?event=workflow_dispatch&per_page=5`);
+    const j = await r.json();
+    const run = (j.workflow_runs || []).find(x => x.created_at >= since);
+    if(run && run.status === "completed"){
+      btn.disabled = false; btn.textContent = "지금 업데이트";
+      if(run.conclusion === "success"){
+        setStatus("업데이트 완료! 새 목록을 불러오는 중…");
+        setTimeout(async () => { await load(); setStatus("업데이트 완료 · " + fmt(new Date())); }, 45000);  // 사이트 반영 대기
+      } else {
+        setStatus("봇 실행이 실패했어요 (" + run.conclusion + "). GitHub Actions 로그를 확인해 주세요.");
+      }
+      return;
+    }
+    const mins = Math.floor(tries * 10 / 60);
+    setStatus(`봇 실행 중… (${mins}분 ${tries*10%60}초 경과)`);
+  }catch(e){}
+  setTimeout(() => watchRun(since, tries + 1), 10000);
+}
+
+function bindRun(){
+  $("#runBtn").onclick = runBot;
+  $("#tokenSave").onclick = () => {
+    const t = $("#tokenInput").value.trim();
+    if(!t) return;
+    setTok(t); $("#tokenInput").value = ""; $("#tokenPanel").classList.remove("show"); runBot();
+  };
+  $("#tokenCancel").onclick = () => $("#tokenPanel").classList.remove("show");
+}
+
+bind(); bindRun(); load();
 setInterval(load, 10 * 60 * 1000);   // 10분마다 새로고침
 </script>
 </body>
