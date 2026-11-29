@@ -222,7 +222,7 @@ async function fetchState(){
 async function load(){
   try{
     const s = await fetchState();
-    ALL = Object.values(s.all || s.hot || {});
+    ALL = Object.values({...(s.hot || {}), ...(s.all || {})});
     if(typeof s.threshold === "number"){ st.min = s.threshold; $("#min").value = s.threshold; $("#minv").textContent = s.threshold+"점"; }
     $("#updated").textContent = s.updated ? `업데이트 ${fmt(new Date(s.updated))} · 전체 ${ALL.length}건` : `전체 ${ALL.length}건`;
   }catch(e){
