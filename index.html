@@ -92,7 +92,7 @@ const SRC = {interpark:"인터파크", melon:"멜론", ticketlink:"티켓링크"
 const WEEK = "일월화수목금토";
 let ALL = [];
 const st = {min:6, src:new Set(["interpark","melon","ticketlink","yes24"]), genre:new Set(), past:false, q:"", sort:"open"};
-const pop = n => (n.views||0) + (n.likes||0);
+const pop = n => (n.views||0) + (n.likes||0) + (n.rank ? Math.round(50000 / n.rank) : 0);
 const num = v => v.toLocaleString("ko-KR");
 
 const $ = s => document.querySelector(s);
@@ -160,7 +160,7 @@ function card(n){
   <article class="card">
     <div class="score ${cls}"><b>${n.score}</b><span>점</span></div>
     <div>
-      <div class="meta"><span class="src ${n.source}">${SRC[n.source]||n.source}</span>·<span>${esc(n.genre)}</span>${n.venue?`·<span>${esc(n.venue)}</span>`:""}${n.limit?`·<span>1인 ${n.limit}매</span>`:""}${n.views?`·<span class="pop">👀 조회 ${num(n.views)}</span>`:""}${n.likes?`·<span class="pop">❤️ 관심 ${num(n.likes)}</span>`:""}</div>
+      <div class="meta"><span class="src ${n.source}">${SRC[n.source]||n.source}</span>·<span>${esc(n.genre)}</span>${n.venue?`·<span>${esc(n.venue)}</span>`:""}${n.limit?`·<span>1인 ${n.limit}매</span>`:""}${n.views?`·<span class="pop">👀 조회 ${num(n.views)}</span>`:""}${n.likes?`·<span class="pop">❤️ 관심 ${num(n.likes)}</span>`:""}${n.rank?`·<span class="pop">🏆 조회순 ${n.rank}위</span>`:""}</div>
       <a class="title" href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>
       <div class="times">${times || '<span class="t">오픈 일시는 공지에서 확인</span>'}${more}</div>
       <div class="tags">${(n.reasons||[]).map(r=>`<span class="tag">${esc(r)}</span>`).join("")}</div>
