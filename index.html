@@ -161,10 +161,23 @@ function bind(){
   $("#showPast").onclick = e => { st.past = !st.past; e.target.classList.toggle("on"); render(); };
 }
 
+// 데이터 위치: 같은 저장소에 state.json이 있으면 그걸, 없으면 봇 저장소(allrim)의 것을 읽음
+const DATA_URLS = [
+  "state.json",
+  "https://raw.githubusercontent.com/gogaeg246-ctrl/allrim/main/state.json",
+];
+async function fetchState(){
+  for(const u of DATA_URLS){
+    try{
+      const r = await fetch(u + "?t=" + Date.now(), {cache:"no-store"});
+      if(r.ok) return await r.json();
+    }catch(e){}
+  }
+  throw new Error("no data");
+}
 async function load(){
   try{
-    const r = await fetch("state.json?t=" + Date.now());
-    const s = await r.json();
+    const s = await fetchState();
     ALL = Object.values(s.all || s.hot || {});
     if(typeof s.threshold === "number"){ st.min = s.threshold; $("#min").value = s.threshold; $("#minv").textContent = s.threshold+"점"; }
     $("#updated").textContent = s.updated ? `업데이트 ${fmt(new Date(s.updated))} · 전체 ${ALL.length}건` : `전체 ${ALL.length}건`;
